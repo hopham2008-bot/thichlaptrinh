@@ -3,41 +3,65 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type UIEvent } from "react";
 import {
   ArrowDownRight, ArrowLeft, ArrowRight, BookOpen, Braces, ChartNoAxesColumn, Check, ChevronDown, ChevronRight,
-  CircleCheck, CircleHelp, CodeXml, FlaskConical, GraduationCap, Lightbulb, LogOut, Menu, Play,
-  RotateCcw, Send, Sparkles, Terminal, X, XCircle, Network, FileCode2,
+  CircleCheck, CircleHelp, FlaskConical, GraduationCap, Lightbulb, LogOut, Menu, Play,
+  RotateCcw, Send, Sparkles, Terminal, X, XCircle, Network, FileCode2, Gamepad2, Moon, Sun,
 } from "lucide-react";
 import {
-  formatCall, formatValue, languageName, lessons, lessonsFor, tracks,
-  type Language, type Lesson, type Track,
+  formatCall, formatValue, languageName, languageTracks, lessons, lessonsFor, tracks,
+  type CourseLanguage, type Language, type Lesson, type PracticeLesson, type ProgramLesson, type Track,
 } from "../lib/curriculum";
 import { runCode, type RunResult } from "../lib/runner";
+import { runProgram } from "../lib/program-runner";
+import { knownSyntaxRepair, parseRepair, type SyntaxRepair } from "../lib/syntax-repair";
+import { CodingArcade, type ArcadeEditorProps } from "../components/coding-arcade";
 import { askLocalModel, localModelAvailable, reviewCode, sampleCode, type Feedback } from "../lib/review";
 
-type Page = "home" | "languages" | "algorithms" | "coach" | "progress";
+type Page = "home" | "languages" | "algorithms" | "coach" | "progress" | "arcade";
 type Done = Record<string, string>;
 type Seed = { lesson: Lesson; code: string };
-type Props = { name: string; signOut: string; openAIEnabled: boolean; initialCompleted: Done; progressError: boolean };
+type ThemeMode = "light" | "dark";
+type Props = { name: string; signOut: string; openAIEnabled: boolean; localAIEnabled: boolean; initialCompleted: Done; progressError: boolean };
 const navigation = [
   { id: "home", label: "Trang chủ", Icon: GraduationCap },
   { id: "languages", label: "Ngôn ngữ lập trình", Icon: BookOpen },
   { id: "algorithms", label: "Thuật toán", Icon: Network },
-  { id: "coach", label: "Trợ giảng AI", Icon: Sparkles },
+  { id: "coach", label: "MewCode AI", Icon: Sparkles },
+  { id: "arcade", label: "Coding Arcade", Icon: Gamepad2 },
   { id: "progress", label: "Tiến độ của tôi", Icon: ChartNoAxesColumn },
 ] as const;
 
-export function Workspace({ name, signOut, openAIEnabled, initialCompleted, progressError }: Props) {
+export function Workspace({ name, signOut, openAIEnabled, localAIEnabled, initialCompleted, progressError }: Props) {
   const [page, setPage] = useState<Page>("home");
   const [lesson, setLesson] = useState(lessons[0]);
   const [done, setDone] = useState(initialCompleted);
   const [storageProblem, setStorageProblem] = useState(progressError);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [seed, setSeed] = useState<Seed>();
+  const [arcadeLevel, setArcadeLevel] = useState<number>();
   const [mobileNav, setMobileNav] = useState(false);
   const [account, setAccount] = useState(false);
+  const [appearance, setAppearance] = useState(false);
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
   const [expanded, setExpanded] = useState<Track>(lesson.track);
   const info = useRef<HTMLDialogElement>(null);
   const count = lessons.filter(({ id }) => done[id]).length;
   const initials = (name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join("") || "CB").toUpperCase();
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const savedMode = window.localStorage.getItem("codebuoc-theme");
+      const nextMode: ThemeMode = savedMode === "dark" ? "dark" : "light";
+      setThemeMode(nextMode);
+      document.documentElement.dataset.theme = nextMode;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  function setAppearanceMode(mode: ThemeMode) {
+    setThemeMode(mode);
+    document.documentElement.dataset.theme = mode;
+    window.localStorage.setItem("codebuoc-theme", mode);
+  }
 
   function openLesson(next: Lesson) {
     setLesson(next);
@@ -54,6 +78,7 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
       return;
     }
     if (next === "coach" && page !== "coach") setSeed(undefined);
+    if (next === "arcade") setArcadeLevel(undefined);
     setPage(next);
     setMobileNav(false);
     window.scrollTo(0, 0);
@@ -66,13 +91,25 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
     <div className="shell">
       <header className="topbar">
         <button type="button" className="icon-button menu-button" onClick={() => setMobileNav(!mobileNav)} aria-label="Menu" aria-expanded={mobileNav}><Menu size={22} /></button>
-        <button type="button" className="brand" onClick={() => navigate("home")}>
+        <button type="button" className="brand" onClick={() => navigate("home")} aria-label="CodeBước - Trang chủ">
           <img src="/codebuoc.svg" width="36" height="36" alt="" />
           <span>Code<span>Bước</span></span>
         </button>
         <div className="top-divider" />
         <span className="top-caption">Phòng thực hành</span>
         <div className="top-spacer" />
+        <div className="appearance">
+          <button type="button" className="icon-button appearance-button" aria-label="Cài đặt giao diện" aria-expanded={appearance} onClick={() => setAppearance(!appearance)}>
+            {themeMode === "dark" ? <Moon size={18} /> : <Sun size={18} />}
+          </button>
+          {appearance && <div className="appearance-menu">
+            <p className="appearance-title">Giao diện</p>
+            <div className="theme-options" role="group" aria-label="Chế độ sáng tối">
+              <button type="button" className={themeMode === "light" ? "selected" : ""} aria-pressed={themeMode === "light"} onClick={() => setAppearanceMode("light")}><Sun size={16} /> Sáng</button>
+              <button type="button" className={themeMode === "dark" ? "selected" : ""} aria-pressed={themeMode === "dark"} onClick={() => setAppearanceMode("dark")}><Moon size={16} /> Tối</button>
+            </div>
+          </div>}
+        </div>
         <div className="profile">
           <button type="button" className="profile-button" aria-expanded={account} onClick={() => setAccount(!account)}>
             <span className="avatar">{initials}</span>
@@ -89,6 +126,10 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
       {mobileNav && <button type="button" className="mobile-backdrop" aria-label="Đóng menu" onClick={() => setMobileNav(false)} />}
       <aside className={"sidebar" + (mobileNav ? " open" : "")}>
         <div className="side-top">
+          <button type="button" className="sidebar-brand" onClick={() => navigate("languages")} aria-label="MewCode - Trang chủ">
+            <img src="/mewcode-logo.png?v=3" width="36" height="36" alt="" />
+            <span>Mew<span>Code</span></span>
+          </button>
           <p className="section-label">HỌC TẬP</p>
           <nav aria-label="Học tập">
             {navigation.map(({ id, label, Icon }) => <button key={id} type="button" onClick={() => navigate(id)}
@@ -98,7 +139,7 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
           </nav>
           {lessonPage && <div className="side-curriculum">
             <p className="section-label">NỘI DUNG KHÓA HỌC</p>
-            {(page === "languages" ? ["python", "javascript"] as const : ["algorithms"] as const).map((track) => (
+            {(page === "languages" ? languageTracks : ["algorithms"] as const).map((track) => (
               <div key={track} className="side-track">
                 <button type="button" className="track-trigger" aria-expanded={expanded === track} onClick={() => {
                   if (expanded === track) return;
@@ -166,17 +207,21 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
           completed={Boolean(done[lesson.id])}
           onOpen={openLesson}
           onSaved={(newDone) => { setDone((current) => ({ ...current, ...newDone })); setStorageProblem(false); }}
-          onReview={(code) => { setSeed({ lesson, code }); setPage("coach"); window.scrollTo(0, 0); }} />}
-        {page === "coach" && <Coach seed={seed} openAIEnabled={openAIEnabled} onBack={(updatedCode) => {
+          onReview={(practiceLesson, code) => { setSeed({ lesson: practiceLesson, code }); setPage("coach"); window.scrollTo(0, 0); }} />}
+        {page === "coach" && <Coach seed={seed} openAIEnabled={openAIEnabled} localAIEnabled={localAIEnabled} onBack={(updatedCode) => {
           if (seed && updatedCode !== undefined) setDrafts((current) => ({ ...current, [seed.lesson.id]: updatedCode }));
           openLesson(seed?.lesson ?? lesson);
         }} />}
         {page === "progress" && <ProgressPage done={done} storageProblem={storageProblem} onOpen={openLesson} />}
+        {page === "arcade" && <CodingArcade openAIEnabled={openAIEnabled} localAIEnabled={localAIEnabled} requestedLevel={arcadeLevel}
+          onLesson={id => { const target = lessons.find(item => item.id === id); if (target) openLesson(target); }}
+          EditorComponent={ArcadeEditor} />}
+        {lessonPage && done[lesson.id] && <div className="lesson-arcade-link"><Gamepad2 size={22} /><span>Thực hành kiến thức trong Code Escape</span><button className="button primary" onClick={() => { setArcadeLevel(lesson.id === "python-loop" ? 2 : lesson.track === "algorithms" ? 8 : 1); setPage("arcade"); }}>Chơi thử thách</button></div>}
       </main>
 
       <dialog ref={info} className="info-dialog" aria-labelledby="about-title">
         <div className="dialog-top"><h2 id="about-title">Về bản thử nghiệm</h2><button className="icon-button" aria-label="Đóng" onClick={() => info.current?.close()}><X size={20} /></button></div>
-        <p>CodeBước dành cho sinh viên mới học lập trình và người đi làm học lại nền tảng. Phiên bản này có sáu bài thực hành ngắn.</p>
+        <p>MewCode dành cho sinh viên mới học lập trình và người đi làm học lại nền tảng. Hiện có {lessons.length} bài thực hành.</p>
         <h3>Giả định cần kiểm chứng</h3>
         <ul>
           <li>Người học muốn đọc lý thuyết và sửa code trên cùng một màn hình. Quan sát họ làm bài đầu và ghi lại chỗ phải dừng hoặc rời trang.</li>
@@ -184,7 +229,7 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
           <li>Tiến độ riêng theo lộ trình đủ hữu ích để người học quay lại. Đo tỷ lệ hoàn thành bài thứ hai trong vòng một tuần.</li>
         </ul>
         <h3>Phạm vi kỹ thuật</h3>
-        <p>Kết quả được chấm trong trình duyệt và lưu theo tài khoản ChatGPT. Python chạy phần cú pháp và thư viện mà môi trường Skulpt hỗ trợ. Bản thử nghiệm phù hợp tự luyện, với bộ test hiển thị cho người học.</p>
+        <p>Python, JavaScript và SQL chạy trong trình duyệt. Code C, C++, C#, Objective-C và Pascal được gửi tới Judge0 để biên dịch và chấm bài. Máy chủ có thể dùng khóa OneCompiler riêng nếu được cấu hình.</p>
         <button type="button" className="button primary" onClick={() => info.current?.close()}>Đóng</button>
       </dialog>
     </div>
@@ -197,18 +242,24 @@ function ProgressBar({ value, max, label }: { value: number; max: number; label:
   </div>;
 }
 
-function Banner({ label, title, description, status, mode = "lesson" }: {
-  label: string; title: string; description: string; status?: string; mode?: "lesson" | "coach" | "progress";
+function Banner({ label, title, description, status, progress, mode = "lesson" }: {
+  label: string; title: string; description: string; status?: string;
+  progress?: { value: number; max: number; label: string }; mode?: "lesson" | "coach" | "progress";
 }) {
   return <section className={"banner " + mode}>
     <div className="banner-content">
       <p className="banner-kicker"><span />{label}</p>
       <h1>{title}</h1>
       <p className="banner-description">{description}</p>
+      {progress && <div className="lesson-hero-progress">
+        <div className="lesson-hero-progress-label"><span>Bài {progress.value}/{progress.max}</span><span>{Math.round(progress.value / progress.max * 100)}%</span></div>
+        <ProgressBar value={progress.value} max={progress.max} label={progress.label} />
+      </div>}
     </div>
     <div className="banner-decoration" aria-hidden="true">
       <span className="decoration-orbit outer" /><span className="decoration-orbit inner" />
-      <span className="decoration-tile">{mode === "lesson" ? <CodeXml size={58} strokeWidth={1.45} /> : mode === "coach" ? <Sparkles size={54} strokeWidth={1.45} /> : <ChartNoAxesColumn size={54} strokeWidth={1.45} />}</span>
+      {mode === "lesson" ? <img className="banner-mascot" src="/mewcode-logo.png?v=3" width="120" height="120" alt="" /> :
+        <span className="decoration-tile">{mode === "coach" ? <Sparkles size={54} strokeWidth={1.45} /> : <ChartNoAxesColumn size={54} strokeWidth={1.45} />}</span>}
       <span className="decoration-star">+</span>
     </div>
     {status && <span className="banner-status"><Check size={14} />{status}</span>}
@@ -217,7 +268,23 @@ function Banner({ label, title, description, status, mode = "lesson" }: {
 
 function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview }: {
   lesson: Lesson; code: string; setCode: (code: string) => void; completed: boolean;
-  onOpen: (lesson: Lesson) => void; onSaved: (done: Done) => void; onReview: (code: string) => void;
+  onOpen: (lesson: Lesson) => void; onSaved: (done: Done) => void; onReview: (lesson: Lesson, code: string) => void;
+}) {
+  return <PracticeLessonLab lesson={lesson} code={code} setCode={setCode} completed={completed} onOpen={onOpen} onSaved={onSaved} onReview={onReview} />;
+}
+
+function testLabel(lesson: PracticeLesson | ProgramLesson, index: number) {
+  if (lesson.kind === "program") return lesson.language === "sql" ? "Bộ dữ liệu " + (index + 1) : "Đầu vào: " + JSON.stringify(lesson.tests[index].input.trim());
+  return formatCall(lesson, lesson.tests[index]);
+}
+
+function testExpected(lesson: PracticeLesson | ProgramLesson, index: number) {
+  return lesson.kind === "program" ? lesson.tests[index].expected : formatValue(lesson.tests[index].expected);
+}
+
+function PracticeLessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview }: {
+  lesson: PracticeLesson | ProgramLesson; code: string; setCode: (code: string) => void; completed: boolean;
+  onOpen: (lesson: Lesson) => void; onSaved: (done: Done) => void; onReview: (lesson: Lesson, code: string) => void;
 }) {
   const [result, setResult] = useState<RunResult>();
   const [busy, setBusy] = useState<"sample" | "submit">();
@@ -229,7 +296,6 @@ function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview
   const lessonIndex = siblings.findIndex(({ id }) => id === lesson.id);
   const after = siblings[lessonIndex + 1];
   const before = siblings[lessonIndex - 1];
-  const sample = lesson.tests[0];
 
   async function execute(mode: "sample" | "submit") {
     if (busy) return;
@@ -238,18 +304,25 @@ function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview
     setRunType(mode);
     setSaveMessage(undefined);
     setTab("tests");
-    const tests = mode === "sample" ? [sample] : lesson.tests;
-    const next = await runCode(lesson.language, code, lesson, tests);
+    const next = lesson.kind === "program"
+      ? await runProgram(lesson, code, mode)
+      : await runCode(lesson.language, code, lesson, mode === "sample" ? lesson.tests.slice(0, 1) : lesson.tests, mode === "sample" ? "run" : "submit");
     setResult(next);
     if (mode === "submit" && !next.error && next.rows.length === lesson.tests.length && next.rows.every(({ pass }) => pass)) {
       try {
-        const response = await fetch("/api/progress", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lessonId: lesson.id, passed: next.rows.length }),
-        });
-        const data = await response.json() as { completed?: Done; error?: string };
-        if (!response.ok || !data.completed) throw new Error(data.error);
-        onSaved(data.completed);
+        if (next.persistenceError) throw new Error(next.persistenceError);
+        let completed = "completed" in next ? next.completed as Done | undefined : undefined;
+        if (!completed) {
+          if (!(lesson.kind === "program" && lesson.language === "sql")) throw new Error("Máy chủ chưa ghi nhận kết quả.");
+          const response = await fetch("/api/progress", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lessonId: lesson.id, passed: next.rows.length }),
+          });
+          const data = await response.json() as { completed?: Done; error?: string };
+          if (!response.ok || !data.completed) throw new Error(data.error);
+          completed = data.completed;
+        }
+        onSaved(completed);
         setSaveMessage({ text: "Bài học đã được ghi nhận hoàn thành." });
       } catch {
         setSaveMessage({ text: "Đã vượt toàn bộ test. Chưa lưu được tiến độ, hãy thử Nộp bài lại.", error: true });
@@ -258,13 +331,14 @@ function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview
     setBusy(undefined);
   }
 
-  const resultsToShow = runType === "sample" ? [sample] : lesson.tests;
+  const resultsToShow = runType === "sample" ? lesson.tests.slice(0, 1) : lesson.tests;
   const passed = result?.rows.filter(({ pass }) => pass).length ?? 0;
 
   return <>
     <Banner label={tracks[lesson.track].topic} title={lesson.title}
-      description={"Bài " + (lessonIndex + 1) + " / " + siblings.length + " · " + languageName(lesson.language)}
-      status={completed ? "Đã hoàn thành" : undefined} />
+      description={"Cùng mèo Mew chinh phục " + lesson.title.toLowerCase()}
+      status={completed ? "Đã hoàn thành" : undefined}
+      progress={{ value: lessonIndex + 1, max: siblings.length, label: "Tiến độ bài học " + tracks[lesson.track].name }} />
     <div className="lab-layout">
       <article className="lesson-panel panel">
         <div className="panel-title"><BookOpen size={18} /><h2>Bài giảng</h2></div>
@@ -277,8 +351,8 @@ function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview
           <ul className="exercise-rules">{lesson.rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
           <div className="example">
             <span><Terminal size={14} /> Ví dụ</span>
-            <code>{formatCall(lesson, sample)}</code>
-            <output>{formatValue(sample.expected)}</output>
+            <code>{testLabel(lesson, 0)}</code>
+            <output>{testExpected(lesson, 0)}</output>
           </div>
           <button type="button" className="hint-toggle" onClick={() => setHint(!hint)} aria-expanded={hint}>
             <Lightbulb size={17} /> {hint ? "Ẩn gợi ý" : "Xem gợi ý"} <ChevronDown size={15} className={hint ? "flipped" : ""} />
@@ -296,7 +370,7 @@ function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview
             <button type="button" className="button outline" disabled={Boolean(busy)} onClick={() => execute("sample")}><Play size={16} /> {busy === "sample" ? "Đang chạy…" : "Chạy code"}</button>
             <button type="button" className="button primary" disabled={Boolean(busy)} onClick={() => execute("submit")}><Send size={16} /> {busy === "submit" ? "Đang chấm…" : "Nộp bài"}</button>
           </div>
-          <button type="button" className="button tutor-button" onClick={() => onReview(code)}><Sparkles size={17} /> Hỏi trợ giảng</button>
+          {<button type="button" className="button tutor-button" onClick={() => onReview(lesson, code)}><Sparkles size={17} /> Hỏi trợ giảng</button>}
         </div>
         <div className="panel result-panel">
           <div className="result-tabs" aria-label="Kết quả">
@@ -304,16 +378,22 @@ function LessonLab({ lesson, code, setCode, completed, onOpen, onSaved, onReview
             <button aria-pressed={tab === "console"} className={tab === "console" ? "active" : ""} onClick={() => setTab("console")}><Terminal size={16} /> Đầu ra</button>
             {result && !result.error && <span className={"test-total" + (passed === result.rows.length ? " all-pass" : "")}>{passed}/{result.rows.length} đạt</span>}
           </div>
+          {result?.status && <div className="judge-summary" role="status">
+            <strong>{result.status}</strong>
+            {typeof result.score === "number" && <span>{result.score}/100 điểm</span>}
+            {result.runtimeMs !== undefined && <span>{result.runtimeMs} ms</span>}
+            {result.memoryKb !== undefined && <span>{Math.round(result.memoryKb / 1024)} MB</span>}
+          </div>}
           <div className="result-body" aria-live="polite">
             {busy && !result ? <p className="subtle result-note">Đang chạy code…</p> : tab === "console" ?
               <pre className="console-output">{result?.output || (result?.error ?? "Đầu ra từ print hoặc console.log sẽ xuất hiện ở đây.")}</pre> :
               result?.error ? <div className="test-error"><XCircle size={16} /><code>{result.error}</code></div> :
-              result ? resultsToShow.map((item, index) => <div className="test-line" key={index}>
+              result ? resultsToShow.map((_, index) => <div className="test-line" key={index}>
                 {result.rows[index]?.pass ? <CircleCheck size={17} className="done-icon" /> : <XCircle size={17} className="fail-icon" />}
-                <code>{formatCall(lesson, item)}</code>
-                <span>{result.rows[index]?.pass ? "Đạt" : "Nhận " + result.rows[index]?.actual + " · Cần " + formatValue(item.expected)}</span>
+                <code>{testLabel(lesson, index)}</code>
+                <span>{result.rows[index]?.pass ? "Đạt" : "Nhận " + result.rows[index]?.actual + " · Cần " + testExpected(lesson, index)}</span>
               </div>) :
-              <><div className="test-line mock-test"><span className="test-pending" /><code>{formatCall(lesson, sample)}</code><span>Cần {formatValue(sample.expected)}</span></div>
+              <><div className="test-line mock-test"><span className="test-pending" /><code>{testLabel(lesson, 0)}</code><span>Cần {testExpected(lesson, 0)}</span></div>
                 <p className="subtle result-note">Chạy ví dụ hoặc nộp bài để kiểm tra đủ {lesson.tests.length} test.</p></>}
             {saveMessage && <p className={saveMessage.error ? "save-notice failed" : "save-notice"}>{saveMessage.text}</p>}
           </div>
@@ -338,9 +418,13 @@ function highlight(code: string) {
   });
 }
 
-function Editor({ filename, language, code, setCode, action, onRun, readOnly }: {
-  filename: string; language: Language; code: string; setCode: (code: string) => void;
-  action?: React.ReactNode; onRun?: () => void; readOnly?: boolean;
+function ArcadeEditor(props: ArcadeEditorProps) {
+  return <Editor {...props} filename="robot.js" language="javascript" environmentLabel="API robot · JavaScript giới hạn" />;
+}
+
+function Editor({ filename, language, code, setCode, action, onRun, readOnly, activeLine, environmentLabel }: {
+  filename: string; language: CourseLanguage; code: string; setCode: (code: string) => void;
+  action?: React.ReactNode; onRun?: () => void; readOnly?: boolean; activeLine?: number; environmentLabel?: string;
 }) {
   const overlay = useRef<HTMLPreElement>(null);
   const lines = useRef<HTMLPreElement>(null);
@@ -381,57 +465,117 @@ function Editor({ filename, language, code, setCode, action, onRun, readOnly }: 
       <div className="editor-right"><span className="editor-language">{languageName(language)}</span>{action}</div>
     </div>
     <div className="code-area">
-      <pre className="line-numbers" ref={lines} aria-hidden="true">{code.split("\n").map((_, i) => i + 1).join("\n")}</pre>
+      <pre className="line-numbers" ref={lines} aria-hidden="true">{code.split("\n").map((_, i) => <span className={activeLine === i + 1 ? "executing-line" : undefined} key={i}>{i + 1}{"\n"}</span>)}</pre>
       <div className="overlay-wrap">
         <pre className="code-layer" ref={overlay} aria-hidden="true">{highlight(code)}{"\n"}</pre>
         <textarea aria-label="Trình soạn thảo code" aria-description="Nhấn Escape rồi Tab để rời trình soạn thảo." value={code} wrap="off" spellCheck={false} autoCapitalize="off" autoCorrect="off"
           maxLength={10000} readOnly={readOnly} onChange={(event) => setCode(event.target.value)} onKeyDown={keys} onScroll={sync} />
       </div>
     </div>
-    <div className="editor-bottom"><span><span className="editor-status" />Môi trường chạy trong trình duyệt</span><span>{onRun ? "Ctrl/⌘ + Enter để chạy" : "UTF-8"}</span></div>
+    <div className="editor-bottom"><span><span className="editor-status" />{environmentLabel ?? (["python", "javascript", "sql"].includes(language) ? "Môi trường chạy trong trình duyệt" : "Chạy qua dịch vụ biên dịch")}</span><span>{onRun ? "Ctrl/⌘ + Enter để chạy" : "UTF-8"}</span></div>
   </div>;
 }
 
-function Coach({ seed, openAIEnabled, onBack }: { seed?: Seed; openAIEnabled: boolean; onBack: (code?: string) => void }) {
+function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; openAIEnabled: boolean; localAIEnabled: boolean; onBack: (code?: string) => void }) {
   const [context, setContext] = useState(seed?.lesson);
-  const [language, setLanguage] = useState<Language>(seed?.lesson.language ?? "python");
+  const [language, setLanguage] = useState<CourseLanguage>(seed?.lesson.language ?? "python");
   const [code, setCode] = useState(seed?.code ?? sampleCode.python);
-  const [status, setStatus] = useState<"check" | "ai">();
+  const [status, setStatus] = useState<"check" | "ai" | "repair">();
   const [browserAI, setBrowserAI] = useState(false);
+  const [ollamaAI, setOllamaAI] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
   const [output, setOutput] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
+  const [question, setQuestion] = useState("");
+  const [diagnostic, setDiagnostic] = useState<RunResult>();
+  const [repair, setRepair] = useState<(SyntaxRepair & { verification: string; verified: boolean })>();
+  const [originalCode, setOriginalCode] = useState<string>();
 
   useEffect(() => { void localModelAvailable().then(setBrowserAI); }, []);
+  useEffect(() => {
+    if (!localAIEnabled) return;
+    const probe = () => void fetch("/__local-ai/status").then((response) => response.json() as Promise<{ available?: boolean }>)
+      .then((data) => setOllamaAI(Boolean(data.available)))
+      .catch(() => setOllamaAI(false));
+    probe();
+    const timer = setInterval(probe, 10000);
+    return () => clearInterval(timer);
+  }, [localAIEnabled]);
+
+  async function inspect(source: string) {
+    if (!context && language !== "python" && language !== "javascript") throw new Error("Chọn bài học để chạy với đúng đầu vào và bộ test.");
+    return context?.kind === "program" ? runProgram(context, source, "sample") : runCode(language as Language, source, context, context?.tests);
+  }
+
+  async function verifyRepair(candidate: SyntaxRepair) {
+    const result = await inspect(candidate.correctedCode);
+    const verified = !result.error;
+    const failed = result.rows?.some(row => !row.pass);
+    setRepair({ ...candidate, verified, verification: result.error
+      ? "Bản sửa vẫn chưa chạy được: " + result.error
+      : failed ? "Đã chạy lại: không còn lỗi cú pháp, nhưng kết quả bài tập chưa đúng."
+      : context?.kind === "program" ? "Đã chạy lại test mẫu thành công. Chưa kiểm tra toàn bộ bài tập."
+      : "Đã chạy lại thành công, không còn lỗi cú pháp trong lần chạy này." });
+  }
 
   async function check() {
     setStatus("check");
     setError("");
     setAnswer("");
-    const result = await runCode(language, code, context, context?.tests);
-    setFeedback(reviewCode(result, context));
+    setRepair(undefined);
+    setDiagnostic(undefined);
+    try {
+    const result = await inspect(code);
+    setDiagnostic(result);
+    const checked = reviewCode(result, context);
+    setFeedback(checked);
     setOutput(result.output);
-    setStatus(undefined);
+    if (result.error && /SyntaxError|ParseError|expected|syntax error/i.test(result.error)) {
+      const candidate = knownSyntaxRepair(language, code, result.line);
+      if (candidate) await verifyRepair(candidate);
+    }
+    return checked;
+    } catch (issue) { setError(issue instanceof Error ? issue.message : "Không chạy được code."); } finally { setStatus(undefined); }
+  }
+
+  async function fixSyntax() {
+    if (!diagnostic?.error) return;
+    setStatus("repair"); setError(""); setRepair(undefined);
+    try {
+      const response = await fetch(ollamaAI ? "/__local-ai/review" : "/api/ai/explain", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(95000),
+        body: JSON.stringify({ mode: "repair", action: "repair", hintLevel: 3, language, code, lessonId: context?.id,
+          exercise: context?.exercise, diagnostics: diagnostic.error.slice(0, 1600), hint: "Chỉ sửa cú pháp, giữ nguyên thuật toán." }),
+      });
+      const data = await response.json() as { answer?: string; explanation?: string; correctedCode?: string; error?: string };
+      if (!response.ok || !data.answer) throw new Error(data.error || "Chưa nhận được bản sửa.");
+      await verifyRepair(parseRepair(data.correctedCode
+        ? JSON.stringify({ explanation: data.explanation, correctedCode: data.correctedCode })
+        : data.answer, code));
+    } catch (issue) { setError(issue instanceof Error ? issue.message : "Chưa sửa được lỗi. Hãy thử lại."); }
+    finally { setStatus(undefined); }
   }
 
   async function askAI() {
-    if (!feedback) return;
+    if (!code.trim()) { setError("Hãy nhập code cần hỏi."); return; }
+    const checked = feedback ?? await check();
     setStatus("ai");
     setError("");
     setAnswer("");
     try {
-      if (openAIEnabled) {
-        const response = await fetch("/api/review", {
+      if (ollamaAI || openAIEnabled) {
+        const response = await fetch(ollamaAI ? "/__local-ai/review" : "/api/ai/explain", {
           method: "POST",
+          signal: AbortSignal.timeout(95000),
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ language, code, lessonId: context?.id, diagnostics: feedback.title + " " + feedback.detail }),
+          body: JSON.stringify({ language, code, lessonId: context?.id, exercise: context?.exercise, question, hintLevel: question.includes("giải") || question.includes("sửa") ? 3 : 2, action: "tutor", diagnostics: checked ? (checked.title + " " + checked.detail).slice(0, 1600) : "Chưa chạy code; không khẳng định kết quả thực thi.", hint: checked?.step ?? "" }),
         });
         const data = await response.json() as { answer?: string; error?: string };
         if (!response.ok || !data.answer) throw new Error(data.error);
         setAnswer(data.answer);
       } else {
-        setAnswer(await askLocalModel(language, code, feedback, context));
+        setAnswer(await askLocalModel(language, code, checked ?? { title: "Chưa chạy", detail: "", step: "" }, context, question));
       }
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "Mô hình chưa phản hồi. Hãy thử lại.");
@@ -440,25 +584,27 @@ function Coach({ seed, openAIEnabled, onBack }: { seed?: Seed; openAIEnabled: bo
     }
   }
 
-  const clear = () => { setFeedback(undefined); setAnswer(""); setError(""); setOutput(""); };
-  const aiAvailable = openAIEnabled || browserAI;
+  const clear = () => { setFeedback(undefined); setAnswer(""); setError(""); setOutput(""); setRepair(undefined); setDiagnostic(undefined); setOriginalCode(undefined); };
+  const aiAvailable = ollamaAI || openAIEnabled || browserAI;
 
   return <>
-    <Banner label="Gỡ lỗi" title="Trợ giảng AI" description="Chạy code, xác định lỗi và nhận gợi ý để tự sửa." mode="coach" />
+    <Banner label="Gỡ lỗi" title="MewCode AI" description="Chạy code, xác định lỗi và nhận gợi ý để tự sửa." mode="coach" />
     <div className="coach-layout">
       <section className="coach-code">
         <div className="coach-toolbar">
           <label>Ngôn ngữ <select disabled={Boolean(status)} value={language} onChange={(event) => {
-            const next = event.currentTarget.value as Language;
-            setLanguage(next); setContext(undefined); clear();
-          }}><option value="python">Python</option><option value="javascript">JavaScript</option></select></label>
-          <button type="button" className="button outline" disabled={Boolean(status)} onClick={() => { setContext(undefined); setCode(sampleCode[language]); clear(); }}><FileCode2 size={16} /> Nạp code mẫu</button>
+            const next = event.currentTarget.value as CourseLanguage;
+            const lesson = lessons.find(item => item.language === next);
+            setLanguage(next); setContext(lesson); setCode(lesson?.starter ?? ""); clear();
+          }}>{languageTracks.map(item => <option key={item} value={item}>{languageName(item)}</option>)}</select></label>
+          <button type="button" className="button outline" disabled={Boolean(status)} onClick={() => { const lesson = lessons.find(item => item.language === language); setContext(lesson); setCode(lesson?.starter ?? ""); clear(); }}><FileCode2 size={16} /> Nạp code mẫu</button>
         </div>
         {context && <p className="context-label">Bài tập đang xét <strong>{context.title}</strong></p>}
         <Editor filename={context?.filename ?? (language === "python" ? "scratch.py" : "scratch.js")} language={language} code={code}
           setCode={(value) => { setCode(value); clear(); }} readOnly={Boolean(status)} />
         <div className="actionbar">
           <button type="button" className="button primary" disabled={Boolean(status)} onClick={check}><Play size={16} /> {status === "check" ? "Đang phân tích…" : "Phân tích code"}</button>
+          {originalCode !== undefined && <button type="button" className="button outline" disabled={Boolean(status)} onClick={() => { setCode(originalCode); clear(); }}>Hoàn tác bản sửa</button>}
           {seed && <button type="button" className="button outline" onClick={() => onBack(context ? code : undefined)}>
             <ArrowLeft size={16} /> {context ? "Đưa code về bài học" : "Về bài học"}
           </button>}
@@ -473,15 +619,39 @@ function Coach({ seed, openAIEnabled, onBack }: { seed?: Seed; openAIEnabled: bo
               <p className="feedback-detail">{feedback.detail}</p>
               <div className="feedback-step"><Lightbulb size={18} /><p>{feedback.step}</p></div>
               {output && <pre className="console-output">{output}</pre>}</>}
+          {diagnostic?.error && (ollamaAI || openAIEnabled) && <button type="button" className="button outline" disabled={Boolean(status)} onClick={fixSyntax}>
+            <Sparkles size={16} /> {status === "repair" ? "Đang sửa và kiểm tra…" : "Giải thích và sửa lỗi cú pháp"}
+          </button>}
+          {repair && <section className="syntax-repair" aria-label="Bản sửa cú pháp">
+            <h3>Lỗi cụ thể và cách sửa</h3>
+            <p>{repair.explanation}</p>
+            <details><summary>Code trước khi sửa</summary><pre className="console-output">{code}</pre></details>
+            <h4>Code sau khi sửa</h4>
+            <pre className="console-output">{repair.correctedCode}</pre>
+            <p role="status">{repair.verification}</p>
+            <button type="button" className="button primary" disabled={Boolean(status) || !repair.verified} onClick={() => {
+              const before = code; const after = repair.correctedCode;
+              setCode(after); clear(); setOriginalCode(before);
+            }}>Áp dụng bản sửa</button>
+          </section>}
           {aiAvailable && <div className="model-block">
-            <button type="button" className="button outline" disabled={!feedback || Boolean(status)} onClick={askAI}>
-              <Sparkles size={16} /> {status === "ai" ? "Đang hỏi mô hình…" : openAIEnabled ? "Hỏi OpenAI" : "Hỏi AI trên thiết bị"}
+            <label htmlFor="tutor-question">Bạn muốn hỏi gì?</label>
+            <div className="ai-quick-actions" aria-label="Gợi ý hỏi MewCode AI">
+              {["Gợi ý cho mình", "Giải thích lỗi", "Kiểm tra logic", "Giải thích từng bước"].map((prompt) =>
+                <button type="button" key={prompt} disabled={Boolean(status)} onClick={() => setQuestion(prompt + ": ")}>
+                  <Sparkles size={14} />{prompt}
+                </button>)}
+            </div>
+            <textarea id="tutor-question" className="tutor-question" value={question} maxLength={1000} disabled={Boolean(status)} onChange={event => setQuestion(event.target.value)} placeholder="Ví dụ: Vì sao vòng lặp này bỏ sót phần tử cuối?" />
+            <button type="button" className="button outline" disabled={!code.trim() || Boolean(status)} onClick={askAI}>
+              <Sparkles size={16} /> {status === "ai" ? "MewCode AI đang suy nghĩ…" : "Hỏi MewCode AI"}
             </button>
-            <p className="subtle">{openAIEnabled ? "Thao tác này gửi đoạn code đến OpenAI để phân tích." : "Mô hình của trình duyệt có thể tải thêm dữ liệu và trả lời bằng tiếng Anh."}</p>
+            <p className="subtle">{ollamaAI ? "MewCode AI trên máy sẽ phân tích code và trả lời bằng tiếng Việt." : openAIEnabled ? "MewCode AI phân tích đoạn code bằng mô hình trên máy chủ." : "MewCode AI của trình duyệt có thể cần tải thêm dữ liệu."}</p>
             {answer && <p className="model-answer">{answer}</p>}
-            {error && <p className="save-notice failed">{error}</p>}
+
           </div>}
-          {!aiAvailable && <p className="model-unavailable">Mô hình AI chưa khả dụng trong phiên này. Phân tích bằng trình chạy và gợi ý theo bộ test vẫn hoạt động.</p>}
+          {error && <p role="alert" className="save-notice failed">{error}</p>}
+          {!aiAvailable && <p className="model-unavailable">MewCode AI chưa khả dụng trong phiên này. Phân tích bằng trình chạy và gợi ý theo bộ test vẫn hoạt động.</p>}
         </div>
       </section>
     </div>
@@ -492,7 +662,7 @@ function ProgressPage({ done, storageProblem, onOpen }: { done: Done; storagePro
   const total = lessons.filter(({ id }) => done[id]).length;
   const pct = Math.round(total / lessons.length * 100);
   const groups = [
-    { label: "Ngôn ngữ lập trình", items: ["python", "javascript"] as const, Icon: BookOpen },
+    { label: "Ngôn ngữ lập trình", items: languageTracks, Icon: BookOpen },
     { label: "Thuật toán", items: ["algorithms"] as const, Icon: Network },
   ];
 

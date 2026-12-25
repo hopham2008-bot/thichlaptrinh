@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     ".sites-runtime/**",
     "outputs/**",
     "work/**",
+    // Third-party runtimes are distributed verbatim, not authored application code.
+    "public/lab/skulpt.min.js",
+    "public/lab/skulpt-stdlib.js",
+    "public/lab/sql-wasm.js",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

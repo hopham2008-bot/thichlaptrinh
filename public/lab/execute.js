@@ -30,8 +30,8 @@ const startExecution = async ({ language, code, tests, fn }) => {
       const suffix = tests.length
         ? "\n\n__codebuoc_results = [" + tests.map((test) => fn + "(" + test.args.map((a) => JSON.stringify(a)).join(", ") + ")").join(", ") + "]"
         : "";
-      const module = await Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code + suffix, true));
-      values = tests.length ? Sk.ffi.remapToJs(module.$d.__codebuoc_results) : [];
+      const pythonModule = await Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code + suffix, true));
+      values = tests.length ? Sk.ffi.remapToJs(pythonModule.$d.__codebuoc_results) : [];
     } else {
       const getFunction = tests.length ? "\nreturn typeof " + fn + ' === "function" ? ' + fn + " : undefined;" : "";
       const run = new Function("console", '"use strict";\n' + code + getFunction);

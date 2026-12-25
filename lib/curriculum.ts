@@ -1,26 +1,38 @@
+import { programLessons } from "./program-lessons";
+
 export type Language = "python" | "javascript";
-export type Track = "python" | "javascript" | "algorithms";
+export type CourseLanguage = Language | "c" | "cpp" | "csharp" | "objectivec" | "pascal" | "sql";
+export type Track = CourseLanguage | "algorithms";
 export type Case = { args: unknown[]; expected: unknown };
-export type Lesson = {
+type BaseLesson = {
   id: string;
   track: Track;
-  language: Language;
+  language: CourseLanguage;
   title: string;
   concept: string;
   exercise: string;
   rules: string[];
-  fn: string;
   filename: string;
   starter: string;
-  tests: Case[];
   hint: string;
 };
+export type PracticeLesson = BaseLesson & { kind?: "practice"; language: Language; fn: string; tests: Case[] };
+export type ProgramCase = { input: string; expected: string };
+export type ProgramLesson = BaseLesson & { kind: "program"; language: Exclude<CourseLanguage, Language>; tests: ProgramCase[] };
+export type Lesson = PracticeLesson | ProgramLesson;
 
 export const tracks = {
   python: { name: "Python", tag: "PY", topic: "Python cơ bản", description: "Cú pháp, vòng lặp và xử lý dữ liệu." },
   javascript: { name: "JavaScript", tag: "JS", topic: "JavaScript cơ bản", description: "Hàm, chuỗi và mảng." },
+  c: { name: "C", tag: "C", topic: "Ngôn ngữ C", description: "Cú pháp, biến và vòng lặp." },
+  cpp: { name: "C++", tag: "C++", topic: "C++ cơ bản", description: "Hàm, vector và thư viện chuẩn." },
+  csharp: { name: "C#", tag: "C#", topic: "C# cơ bản", description: "Kiểu dữ liệu, phương thức và danh sách." },
+  objectivec: { name: "Objective-C", tag: "OC", topic: "Objective-C cơ bản", description: "Đối tượng và thông điệp." },
+  pascal: { name: "Pascal", tag: "PAS", topic: "Pascal cơ bản", description: "Biến, điều kiện và vòng lặp." },
+  sql: { name: "SQL", tag: "SQL", topic: "SQL cơ bản", description: "Truy vấn, lọc và nhóm dữ liệu." },
   algorithms: { name: "Tìm kiếm", tag: "DS", topic: "Thuật toán tìm kiếm", description: "Tìm kiếm tuyến tính và tìm kiếm nhị phân." },
 } as const;
+export const languageTracks = ["python", "javascript", "c", "cpp", "csharp", "objectivec", "pascal", "sql"] as const;
 
 export const lessons: Lesson[] = [
   {
@@ -83,9 +95,10 @@ export const lessons: Lesson[] = [
     tests: [{ args: [[1, 3, 5, 7, 9], 7], expected: 3 }, { args: [[], 1], expected: -1 }, { args: [[4], 4], expected: 0 }, { args: [[1, 3, 5, 7], 8], expected: -1 }],
     hint: "Khi left <= right, tính mid = (left + right) // 2. Nếu nums[mid] nhỏ hơn target, đặt left = mid + 1. Làm tương tự với cận phải.",
   },
+  ...programLessons,
 ];
 
 export const lessonsFor = (track: Track) => lessons.filter((lesson) => lesson.track === track);
-export const languageName = (language: Language) => language === "python" ? "Python" : "JavaScript";
+export const languageName = (language: CourseLanguage) => tracks[language].name;
 export const formatValue = (value: unknown) => value === undefined ? "undefined" : JSON.stringify(value);
-export const formatCall = (lesson: Lesson, test: Case) => lesson.fn + "(" + test.args.map(formatValue).join(", ") + ")";
+export const formatCall = (lesson: PracticeLesson, test: Case) => lesson.fn + "(" + test.args.map(formatValue).join(", ") + ")";

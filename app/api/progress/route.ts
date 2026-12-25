@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (!userId) return Response.json({ error: "Vui lòng đăng nhập lại." }, { status: 401, headers });
   const payload = await request.json().catch(() => null) as { lessonId?: unknown; passed?: unknown } | null;
   const lesson = lessons.find(({ id }) => id === payload?.lessonId);
-  if (!lesson || payload?.passed !== lesson.tests.length) {
+  if (!lesson || lesson.kind !== "program" || lesson.language !== "sql" || payload?.passed !== lesson.tests.length) {
     return Response.json({ error: "Bài tập chưa vượt qua đủ test." }, { status: 400, headers });
   }
   try {
