@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 445" fill="none" stroke="#102e29" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<defs><pattern id="g" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 34V0H34" stroke="#bbead5" stroke-width="1.5"/></pattern><path id="s" d="M0 -17Q1 -2 14 0Q1 1 0 17Q-2 1 -14 0Q-2 -2 0 -17Z" fill="#ffda54" stroke-width="3"/></defs>
+<circle cx="284" cy="222" r="210" fill="url(#g)" stroke="none"/><ellipse cx="280" cy="390" rx="208" ry="21" fill="#a9e9ca" stroke="none"/>
+<path d="M279 111Q284 73 254 57" stroke-width="7"/><path fill="#49df8f" d="M273 76Q218 83 215 34Q263 29 273 76ZM278 70Q279 12 344 16Q340 69 278 70Z"/>
+<path d="M155 272C65 279 107 365 65 358S39 311 67 321S82 379 145 378" stroke-width="7"/>
+<g transform="rotate(-5 280 215)">
+<rect x="145" y="99" width="296" height="228" rx="38" fill="#0da778"/><rect x="127" y="96" width="282" height="228" rx="38" fill="#60ecad"/><path d="M139 142Q136 106 171 107H350" stroke="#caffdf" stroke-width="7"/>
+<rect x="149" y="119" width="238" height="161" rx="31" fill="#d9ffeb"/><rect x="157" y="127" width="222" height="145" rx="26" fill="#133831"/><path d="M174 163Q173 143 194 143H225" stroke="#40645b" stroke-width="7"/>
+<path d="M221 187v17M313 187v17" stroke="#8bffbf" stroke-width="14"/><path d="M250 214Q266 238 284 214" stroke="#8bffbf" stroke-width="6"/><path d="M196 218h14M324 218h14" stroke="#ffa29f" stroke-width="9"/>
+<circle cx="166" cy="301" r="8" fill="#ffda54"/><path d="M324 298h45M427 216v47M418 216v47" stroke-width="6"/>
+</g>
+<path d="M166 343L365 331 416 372V386L145 402V387Z" fill="#13ad80"/><path d="M166 340L365 328 416 372 145 387Z" fill="#c6ffdf"/>
+<path d="M178 352L360 341M174 364L372 353M168 376L385 364" stroke-dasharray="12 10" stroke-width="7"/>
+<g transform="translate(40 140) rotate(-14)"><rect width="91" height="71" rx="16" fill="#b9a3ff"/><path d="M28 24L15 35 28 46M63 24L76 35 63 46M51 17L40 54" stroke-width="6"/></g>
+<g transform="translate(438 70) rotate(13)"><rect width="78" height="76" rx="14" fill="#ffdb54"/><text x="13" y="57" stroke="none" fill="#102e29" font-family="Arial" font-size="43" font-weight="bold">JS</text></g>
+<use href="#s" x="148" y="64"/><use href="#s" x="489" y="229"/><use href="#s" x="465" y="342"/><path d="M77 251h20m-10 -10v20M380 44h18m-9 -9v18M502 298l17 -6M494 282l10 -15"/>
+</svg>
