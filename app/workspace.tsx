@@ -13,11 +13,12 @@ import {
 import { runCode, type RunResult } from "../lib/runner";
 import { askLocalModel, localModelAvailable, reviewCode, sampleCode, type Feedback } from "../lib/review";
 
-type Page = "languages" | "algorithms" | "coach" | "progress";
+type Page = "home" | "languages" | "algorithms" | "coach" | "progress";
 type Done = Record<string, string>;
 type Seed = { lesson: Lesson; code: string };
 type Props = { name: string; signOut: string; openAIEnabled: boolean; initialCompleted: Done; progressError: boolean };
 const navigation = [
+  { id: "home", label: "Trang chủ", Icon: GraduationCap },
   { id: "languages", label: "Ngôn ngữ lập trình", Icon: BookOpen },
   { id: "algorithms", label: "Thuật toán", Icon: Network },
   { id: "coach", label: "Trợ giảng AI", Icon: Sparkles },
@@ -25,7 +26,7 @@ const navigation = [
 ] as const;
 
 export function Workspace({ name, signOut, openAIEnabled, initialCompleted, progressError }: Props) {
-  const [page, setPage] = useState<Page>("languages");
+  const [page, setPage] = useState<Page>("home");
   const [lesson, setLesson] = useState(lessons[0]);
   const [done, setDone] = useState(initialCompleted);
   const [storageProblem, setStorageProblem] = useState(progressError);
@@ -65,7 +66,7 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
     <div className="shell">
       <header className="topbar">
         <button type="button" className="icon-button menu-button" onClick={() => setMobileNav(!mobileNav)} aria-label="Menu" aria-expanded={mobileNav}><Menu size={22} /></button>
-        <button type="button" className="brand" onClick={() => navigate("languages")}>
+        <button type="button" className="brand" onClick={() => navigate("home")}>
           <img src="/codebuoc.svg" width="36" height="36" alt="" />
           <span>Code<span>Bước</span></span>
         </button>
@@ -130,9 +131,35 @@ export function Workspace({ name, signOut, openAIEnabled, initialCompleted, prog
       </aside>
 
       <main className="main" id="main">
-        <div className="breadcrumbs"><span>Phòng thực hành</span><ChevronRight size={14} /><strong>{pageLabel}</strong>
+        {page === "home" && <div className="garden">
+          <section className="welcome">
+            <div>
+              <strong>✦ &nbsp; Dành cho người mới bắt đầu</strong>
+              <h1>Học lập trình<br />từ <span>con số 0</span></h1>
+              <p>Viết code ngay trên trình duyệt, kiểm tra kết quả và nhận gợi ý khi gặp khó.</p>
+              <button onClick={() => openLesson(lessons.find(item => !done[item.id]) ?? lessons[0])}>
+                {count === lessons.length ? "Ôn tập" : count ? "Tiếp tục học" : "Bắt đầu học"} <ArrowRight size={18} />
+              </button>
+              <button onClick={() => navigate("coach")}><Sparkles size={17} /> Trợ giảng AI</button>
+            </div>
+            <img src="/mam.svg" alt="" />
+          </section>
+          <h2>Lộ trình học</h2>
+          <div className="paths">
+            {(["python", "javascript", "algorithms"] as const).map(track => {
+              const items = lessonsFor(track);
+              const finished = items.filter(item => done[item.id]).length;
+              return <button key={track} className={track} onClick={() => openLesson(items.find(item => !done[item.id]) ?? items[0])}>
+                <span aria-hidden="true"><b>{tracks[track].tag}</b></span>
+                <strong>{tracks[track].name}<ArrowRight size={19} /></strong>
+                <small>Đã hoàn thành {finished}/{items.length} bài</small>
+              </button>;
+            })}
+          </div>
+        </div>}
+        {page !== "home" && <div className="breadcrumbs"><span>Phòng thực hành</span><ChevronRight size={14} /><strong>{pageLabel}</strong>
           {lessonPage && <><ChevronRight size={14} /><span>{tracks[lesson.track].name}</span></>}
-        </div>
+        </div>}
         {lessonPage && <LessonLab key={lesson.id} lesson={lesson}
           code={drafts[lesson.id] ?? lesson.starter}
           setCode={(code) => setDrafts((current) => ({ ...current, [lesson.id]: code }))}
