@@ -63,7 +63,7 @@ export function CodingArcade(props: Props) {
   </section>;
 }
 
-function EscapeGame({ level, EditorComponent, onLesson, onBack, save, onNext, nextUnlocked, openAIEnabled, localAIEnabled }: Props & {
+function EscapeGame({ level, EditorComponent, onLesson, onBack, save, onNext, nextUnlocked }: Props & {
   level: Level; onBack: () => void; save: (id: number, code: string) => Promise<ArcadeProgress>; onNext: () => void; nextUnlocked: boolean;
 }) {
   const [code, setCode] = useState(level.starter);
@@ -78,7 +78,7 @@ function EscapeGame({ level, EditorComponent, onLesson, onBack, save, onNext, ne
   const [saved, setSaved] = useState("");
   const [saveBusy, setSaveBusy] = useState(false);
   const [answer, setAnswer] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
+  const aiBusy = false;
   const iterator = useRef<Generator<Frame, State> | null>(null);
   const active = useRef(true);
   const aiController = useRef<AbortController | null>(null);
@@ -115,23 +115,8 @@ function EscapeGame({ level, EditorComponent, onLesson, onBack, save, onNext, ne
   function reset() { iterator.current = null; setState(initialState(level)); setPhase("idle"); setLine(undefined); setError(""); setLogs([]); setSaved(""); setAnswer(""); }
   function run() { if (phase === "running") { setPhase("paused"); return; } if (["won", "error", "ended"].includes(phase)) reset(); setPhase("running"); }
   function step() { if (["won", "error", "ended"].includes(phase)) reset(); setPhase("paused"); advance(); }
-  async function askAI() {
-    setAiBusy(true); setAnswer(""); const controller = new AbortController(); aiController.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 95000);
-    try {
-      let local = false;
-      if (localAIEnabled) { const status = await fetch("/__local-ai/status", { signal: controller.signal }); local = Boolean((await status.json() as { available?: boolean }).available); }
-      if (!local && !openAIEnabled) { setAnswer("MewCode AI chưa sẵn sàng. Bạn vẫn có đủ ba mức Hint bên dưới để tự giải màn này."); return; }
-      const response = await fetch(local ? "/__local-ai/review" : "/api/ai/explain", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-        body: JSON.stringify({ language: "javascript", code, arcadeLevelId: level.id, exercise: level.mission,
-          question: `Gợi ý mức ${Math.max(1, hint)} cho Code Escape: ${level.name}. Không đưa chương trình lời giải hoàn chỉnh.`,
-          diagnostics: (`Robot tại (${state.x},${state.y}); ${state.steps} bước; ${state.stars.length}/${totalStars(level)} sao; chìa khóa=${state.key}. ${error || state.event}`).slice(0, 1600), hint: level.hints[Math.max(0, hint - 1)] }),
-      });
-      const data = await response.json() as { answer?: string; error?: string }; if (!response.ok || !data.answer) throw new Error(data.error || "MewCode AI chưa phản hồi.");
-      if (active.current) setAnswer(data.answer);
-    } catch (issue) { if (active.current) setAnswer((issue instanceof Error ? issue.message : "Không kết nối được AI.") + " Bạn vẫn có thể dùng Hint."); }
-    finally { clearTimeout(timeout); if (active.current) setAiBusy(false); }
+  function askAI() {
+    setAnswer("Trợ giảng theo quy tắc — " + level.hints[Math.max(0, hint - 1)] + "\nTrạng thái: " + state.steps + " bước, " + state.stars.length + "/" + totalStars(level) + " sao. " + (error || state.event));
   }
   const locked = phase === "running" || phase === "paused";
   const boardStyle = { "--cols": level.map[0].length, "--rows": level.map.length } as React.CSSProperties;
@@ -166,6 +151,6 @@ function EscapeGame({ level, EditorComponent, onLesson, onBack, save, onNext, ne
         <details className="escape-api"><summary>API & cú pháp hỗ trợ</summary><p>{level.instructions}</p><ul><li>moveUp/Down/Left/Right(): đi một ô theo hướng tuyệt đối và nhìn theo hướng đó. Va tường/cửa khóa sẽ dừng chương trình.</li><li>isWallAhead(): true nếu ô phía robot đang nhìn bị chặn. isWallUp/Down/Left/Right(): kiểm tra hướng tuyệt đối.</li><li>hasKey(): đã nhặt K. isAtGoal(): đã ở cổng và đủ vật phẩm.</li><li>let, const, số, boolean, phép tính, so sánh, !, &&, ||, if/else, for, while, break, hàm không tham số. Khối lệnh phải có dấu ngoặc nhọn; lệnh đơn kết thúc bằng ;.</li><li>Không có DOM, network, chuỗi, mảng, đối tượng, thư viện hay JavaScript đầy đủ. Không chạy C/Python. Giới hạn 6.000 thao tác, 24 tầng gọi hàm và số bước của màn.</li></ul></details>
       </section>
     </div>
-    <section className="escape-help"><div><h2>Gợi ý, không đi hộ bạn</h2><p>{hint ? level.hints[hint - 1] : "Chọn Hint để mở lần lượt gợi ý khái niệm, nguyên nhân và hướng đi chi tiết."}</p><div className="escape-controls">{[1, 2, 3].map(n => <button key={n} aria-pressed={hint === n} onClick={() => setHint(n)}>Hint {n}</button>)}<button disabled={aiBusy} onClick={() => void askAI()}><Sparkles size={16} /> {aiBusy ? "MewCode AI đang suy nghĩ…" : "Hỏi MewCode AI"}</button><button onClick={() => onLesson(level.lessonId)}>Ôn bài học liên quan</button></div>{answer && <p className="escape-ai-answer" role="status">{answer}</p>}</div></section>
+    <section className="escape-help"><div><h2>Gợi ý, không đi hộ bạn</h2><p>{hint ? level.hints[hint - 1] : "Chọn Hint để mở lần lượt gợi ý khái niệm, nguyên nhân và hướng đi chi tiết."}</p><div className="escape-controls">{[1, 2, 3].map(n => <button key={n} aria-pressed={hint === n} onClick={() => setHint(n)}>Hint {n}</button>)}<button disabled={aiBusy} onClick={() => void askAI()}><Sparkles size={16} /> {aiBusy ? "Trợ giảng CodeMầm đang suy nghĩ…" : "Hỏi Trợ giảng CodeMầm"}</button><button onClick={() => onLesson(level.lessonId)}>Ôn bài học liên quan</button></div>{answer && <p className="escape-ai-answer" role="status">{answer}</p>}</div></section>
   </>;
 }

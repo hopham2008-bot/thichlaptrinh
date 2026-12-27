@@ -1,4 +1,5 @@
 "use client";
+import { offlineTutor } from "../lib/offline-tutor";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type UIEvent } from "react";
 import {
@@ -13,22 +14,24 @@ import {
 import { runCode, type RunResult } from "../lib/runner";
 import { runProgram } from "../lib/program-runner";
 import { lastLessonKey, readDrafts, saveDraft } from "../lib/drafts";
-import { knownSyntaxRepair, parseRepair, type SyntaxRepair } from "../lib/syntax-repair";
+import { knownSyntaxRepair, type SyntaxRepair } from "../lib/syntax-repair";
 import { CodingArcade, type ArcadeEditorProps } from "../components/coding-arcade";
 import { SubmissionHistory } from "../components/submission-history";
 import { needsDraftConfirmation } from "../lib/submission-history";
-import { askLocalModel, localModelAvailable, reviewCode, sampleCode, type Feedback } from "../lib/review";
+import { reviewCode, sampleCode, type Feedback } from "../lib/review";
 
-type Page = "home" | "languages" | "algorithms" | "coach" | "progress" | "arcade" | "history";
+type Page = "courses" | "account" | "home" | "languages" | "algorithms" | "coach" | "progress" | "arcade" | "history";
 type Done = Record<string, string>;
 type Seed = { lesson: Lesson; code: string };
 type ThemeMode = "light" | "dark";
 type Props = { userId: string; name: string; signOut: string; openAIEnabled: boolean; localAIEnabled: boolean; initialCompleted: Done; progressError: boolean };
 const navigation = [
+  { id: "courses", label: "Khóa học", Icon: BookOpen },
+  { id: "account", label: "Tài khoản", Icon: GraduationCap },
   { id: "home", label: "Trang chủ", Icon: GraduationCap },
   { id: "languages", label: "Ngôn ngữ lập trình", Icon: BookOpen },
   { id: "algorithms", label: "Thuật toán", Icon: Network },
-  { id: "coach", label: "MewCode AI", Icon: Sparkles },
+  { id: "coach", label: "Trợ giảng CodeMầm", Icon: Sparkles },
   { id: "arcade", label: "Coding Arcade", Icon: Gamepad2 },
   { id: "progress", label: "Tiến độ của tôi", Icon: ChartNoAxesColumn },
   { id: "history", label: "Lịch sử nộp bài", Icon: FileCode2 },
@@ -128,12 +131,12 @@ export function Workspace({ userId, name, signOut, openAIEnabled, localAIEnabled
     <div className="shell">
       <header className="topbar">
         <button type="button" className="icon-button menu-button" onClick={() => setMobileNav(!mobileNav)} aria-label="Menu" aria-expanded={mobileNav}><Menu size={22} /></button>
-        <button type="button" className="brand" onClick={() => navigate("home")} aria-label="CodeBước - Trang chủ">
-          <img src="/codebuoc.svg" width="36" height="36" alt="" />
-          <span>Code<span>Bước</span></span>
+        <button type="button" className="brand" onClick={() => navigate("home")} aria-label="CodeMầm - Trang chủ">
+          <img src="/codemam.svg" width="36" height="36" alt="" />
+          <span>Code<span>Mầm</span></span>
         </button>
         <div className="top-divider" />
-        <span className="top-caption">Phòng thực hành</span>
+        <nav className="main-nav" aria-label="Điều hướng chính">{([["home", "Trang chủ"], ["courses", "Khóa học"], ["progress", "Lộ trình"], ["arcade", "Luyện tập"], ["coach", "Trợ giảng AI"]] as const).map(([id, label]) => <button key={id} aria-current={page === id ? "page" : undefined} onClick={() => navigate(id)}>{label}</button>)}</nav>
         <div className="top-spacer" />
         <div className="appearance">
           <button type="button" className="icon-button appearance-button" aria-label="Cài đặt giao diện" aria-expanded={appearance} onClick={() => setAppearance(!appearance)}>
@@ -163,9 +166,9 @@ export function Workspace({ userId, name, signOut, openAIEnabled, localAIEnabled
       {mobileNav && <button type="button" className="mobile-backdrop" aria-label="Đóng menu" onClick={() => setMobileNav(false)} />}
       <aside className={"sidebar" + (mobileNav ? " open" : "")}>
         <div className="side-top">
-          <button type="button" className="sidebar-brand" onClick={() => navigate("languages")} aria-label="MewCode - Trang chủ">
-            <img src="/mewcode-logo.png?v=3" width="36" height="36" alt="" />
-            <span>Mew<span>Code</span></span>
+          <button type="button" className="sidebar-brand" onClick={() => navigate("home")} aria-label="CodeMầm - Trang chủ">
+            <img src="/codemam.svg" width="36" height="36" alt="" />
+            <span>Code<span>Mầm</span></span>
           </button>
           <p className="section-label">HỌC TẬP</p>
           <nav aria-label="Học tập">
@@ -209,7 +212,7 @@ export function Workspace({ userId, name, signOut, openAIEnabled, localAIEnabled
       </aside>
 
       <main className="main" id="main">
-        {page === "home" && <div className="garden">
+        {(page === "home" || page === "courses") && <div className="garden">
           <section className="welcome">
             <div>
               <strong>✦ &nbsp; Dành cho người mới bắt đầu</strong>
@@ -218,13 +221,13 @@ export function Workspace({ userId, name, signOut, openAIEnabled, localAIEnabled
               <button onClick={() => openLesson(lessons.find(item => !done[item.id]) ?? lessons[0])}>
                 {count === lessons.length ? "Ôn tập" : count ? "Tiếp tục học" : "Bắt đầu học"} <ArrowRight size={18} />
               </button>
-              <button onClick={() => navigate("coach")}><Sparkles size={17} /> Trợ giảng AI</button>
+              <button onClick={() => openLesson(lessons[0])}><Terminal size={17} /> Thử viết code</button>
             </div>
             <img src="/mam.svg" alt="" />
           </section>
-          <h2>Lộ trình học</h2>
+          <section className="home-progress"><div><h2>Mỗi dòng code, một bước trưởng thành.</h2><p>{count}/{lessons.length} bài học đã hoàn thành</p></div><button className="button primary" onClick={() => openLesson(lessons.find(item => item.id === resumeId) ?? lessons.find(item => !done[item.id]) ?? lessons[0])}>Tiếp tục học <ArrowRight size={17} /></button></section><h2>Chọn hạt giống đầu tiên của bạn</h2>
           <div className="paths">
-            {(["python", "javascript", "algorithms"] as const).map(track => {
+            {([...languageTracks, "algorithms"] as const).map(track => {
               const items = lessonsFor(track);
               const finished = items.filter(item => done[item.id]).length;
               return <button key={track} className={track} onClick={() => openLesson(items.find(item => !done[item.id]) ?? items[0])}>
@@ -273,11 +276,13 @@ export function Workspace({ userId, name, signOut, openAIEnabled, localAIEnabled
           onLesson={id => { const target = lessons.find(item => item.id === id); if (target) openLesson(target); }}
           EditorComponent={ArcadeEditor} />}
         {lessonPage && done[lesson.id] && <div className="lesson-arcade-link"><Gamepad2 size={22} /><span>Thực hành kiến thức trong Code Escape</span><button className="button primary" onClick={() => { setArcadeLevel(lesson.id === "python-loop" ? 2 : lesson.track === "algorithms" ? 8 : 1); setPage("arcade"); }}>Chơi thử thách</button></div>}
+        {page === "account" && <section className="panel account-page"><span className="avatar">{initials}</span><h1>{name}</h1><p>Không gian học tập của bạn tại CodeMầm.</p><p>{count}/{lessons.length} bài học đã hoàn thành</p><button className="button primary" onClick={() => navigate("history")}>Xem lịch sử nộp bài</button><a href={signOut} target="_top">Đăng xuất</a></section>}
+        <footer className="site-footer"><strong>CodeMầm</strong><p>Học lập trình từ con số 0.</p><button onClick={() => navigate("courses")}>Khám phá khóa học</button><button onClick={() => navigate("coach")}>Trợ giảng AI</button></footer>
       </main>
 
       <dialog ref={info} className="info-dialog" aria-labelledby="about-title">
         <div className="dialog-top"><h2 id="about-title">Về bản thử nghiệm</h2><button className="icon-button" aria-label="Đóng" onClick={() => info.current?.close()}><X size={20} /></button></div>
-        <p>MewCode dành cho sinh viên mới học lập trình và người đi làm học lại nền tảng. Hiện có {lessons.length} bài thực hành.</p>
+        <p>CodeMầm dành cho sinh viên mới học lập trình và người đi làm học lại nền tảng. Hiện có {lessons.length} bài thực hành.</p>
         <h3>Giả định cần kiểm chứng</h3>
         <ul>
           <li>Người học muốn đọc lý thuyết và sửa code trên cùng một màn hình. Quan sát họ làm bài đầu và ghi lại chỗ phải dừng hoặc rời trang.</li>
@@ -314,7 +319,7 @@ function Banner({ label, title, description, status, progress, mode = "lesson" }
     </div>
     <div className="banner-decoration" aria-hidden="true">
       <span className="decoration-orbit outer" /><span className="decoration-orbit inner" />
-      {mode === "lesson" ? <img className="banner-mascot" src="/mewcode-logo.png?v=3" width="120" height="120" alt="" /> :
+      {mode === "lesson" ? <img className="banner-mascot" src="/mam.svg" width="120" height="120" alt="" /> :
         <span className="decoration-tile">{mode === "coach" ? <Sparkles size={54} strokeWidth={1.45} /> : <ChartNoAxesColumn size={54} strokeWidth={1.45} />}</span>}
       <span className="decoration-star">+</span>
     </div>
@@ -524,13 +529,11 @@ function Editor({ filename, language, code, setCode, action, onRun, readOnly, ac
   </div>;
 }
 
-function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; openAIEnabled: boolean; localAIEnabled: boolean; onBack: (code?: string) => void }) {
+function Coach({ seed, onBack }: { seed?: Seed; openAIEnabled: boolean; localAIEnabled: boolean; onBack: (code?: string) => void }) {
   const [context, setContext] = useState(seed?.lesson);
   const [language, setLanguage] = useState<CourseLanguage>(seed?.lesson.language ?? "python");
   const [code, setCode] = useState(seed?.code ?? sampleCode.python);
   const [status, setStatus] = useState<"check" | "ai" | "repair">();
-  const [browserAI, setBrowserAI] = useState(false);
-  const [ollamaAI, setOllamaAI] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
   const [output, setOutput] = useState("");
   const [answer, setAnswer] = useState("");
@@ -539,17 +542,6 @@ function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; o
   const [diagnostic, setDiagnostic] = useState<RunResult>();
   const [repair, setRepair] = useState<(SyntaxRepair & { verification: string; verified: boolean })>();
   const [originalCode, setOriginalCode] = useState<string>();
-
-  useEffect(() => { void localModelAvailable().then(setBrowserAI); }, []);
-  useEffect(() => {
-    if (!localAIEnabled) return;
-    const probe = () => void fetch("/__local-ai/status").then((response) => response.json() as Promise<{ available?: boolean }>)
-      .then((data) => setOllamaAI(Boolean(data.available)))
-      .catch(() => setOllamaAI(false));
-    probe();
-    const timer = setInterval(probe, 10000);
-    return () => clearInterval(timer);
-  }, [localAIEnabled]);
 
   async function inspect(source: string) {
     if (!context && language !== "python" && language !== "javascript") throw new Error("Chọn bài học để chạy với đúng đầu vào và bộ test.");
@@ -588,55 +580,22 @@ function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; o
   }
 
   async function fixSyntax() {
-    if (!diagnostic?.error) return;
-    setStatus("repair"); setError(""); setRepair(undefined);
-    try {
-      const response = await fetch(ollamaAI ? "/__local-ai/review" : "/api/ai/explain", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(95000),
-        body: JSON.stringify({ mode: "repair", action: "repair", hintLevel: 3, language, code, lessonId: context?.id,
-          exercise: context?.exercise, diagnostics: diagnostic.error.slice(0, 1600), hint: "Chỉ sửa cú pháp, giữ nguyên thuật toán." }),
-      });
-      const data = await response.json() as { answer?: string; explanation?: string; correctedCode?: string; error?: string };
-      if (!response.ok || !data.answer) throw new Error(data.error || "Chưa nhận được bản sửa.");
-      await verifyRepair(parseRepair(data.correctedCode
-        ? JSON.stringify({ explanation: data.explanation, correctedCode: data.correctedCode })
-        : data.answer, code));
-    } catch (issue) { setError(issue instanceof Error ? issue.message : "Chưa sửa được lỗi. Hãy thử lại."); }
-    finally { setStatus(undefined); }
+    const candidate = knownSyntaxRepair(language, code, diagnostic?.line);
+    if (!candidate) { setError("Chưa có quy tắc sửa cho lỗi này. Hãy xem gợi ý."); return; }
+    setStatus("repair");
+    try { await verifyRepair(candidate); } catch { setError("Không kiểm tra được bản sửa."); } finally { setStatus(undefined); }
   }
-
   async function askAI() {
     if (!code.trim()) { setError("Hãy nhập code cần hỏi."); return; }
-    const checked = feedback ?? await check();
-    setStatus("ai");
-    setError("");
-    setAnswer("");
-    try {
-      if (ollamaAI || openAIEnabled) {
-        const response = await fetch(ollamaAI ? "/__local-ai/review" : "/api/ai/explain", {
-          method: "POST",
-          signal: AbortSignal.timeout(95000),
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ language, code, lessonId: context?.id, exercise: context?.exercise, question, hintLevel: question.includes("giải") || question.includes("sửa") ? 3 : 2, action: "tutor", diagnostics: checked ? (checked.title + " " + checked.detail).slice(0, 1600) : "Chưa chạy code; không khẳng định kết quả thực thi.", hint: checked?.step ?? "" }),
-        });
-        const data = await response.json() as { answer?: string; error?: string };
-        if (!response.ok || !data.answer) throw new Error(data.error);
-        setAnswer(data.answer);
-      } else {
-        setAnswer(await askLocalModel(language, code, checked ?? { title: "Chưa chạy", detail: "", step: "" }, context, question));
-      }
-    } catch (issue) {
-      setError(issue instanceof Error ? issue.message : "Mô hình chưa phản hồi. Hãy thử lại.");
-    } finally {
-      setStatus(undefined);
-    }
+    const checked = await check();
+    setAnswer(offlineTutor(question, checked, context));
   }
 
   const clear = () => { setFeedback(undefined); setAnswer(""); setError(""); setOutput(""); setRepair(undefined); setDiagnostic(undefined); setOriginalCode(undefined); };
-  const aiAvailable = ollamaAI || openAIEnabled || browserAI;
+  const aiAvailable = true;
 
   return <>
-    <Banner label="Gỡ lỗi" title="MewCode AI" description="Chạy code, xác định lỗi và nhận gợi ý để tự sửa." mode="coach" />
+    <Banner label="Gỡ lỗi" title="Trợ giảng CodeMầm" description="Chạy code, xác định lỗi và nhận gợi ý để tự sửa." mode="coach" />
     <div className="coach-layout">
       <section className="coach-code">
         <div className="coach-toolbar">
@@ -667,7 +626,7 @@ function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; o
               <p className="feedback-detail">{feedback.detail}</p>
               <div className="feedback-step"><Lightbulb size={18} /><p>{feedback.step}</p></div>
               {output && <pre className="console-output">{output}</pre>}</>}
-          {diagnostic?.error && (ollamaAI || openAIEnabled) && <button type="button" className="button outline" disabled={Boolean(status)} onClick={fixSyntax}>
+          {diagnostic?.error && true && <button type="button" className="button outline" disabled={Boolean(status)} onClick={fixSyntax}>
             <Sparkles size={16} /> {status === "repair" ? "Đang sửa và kiểm tra…" : "Giải thích và sửa lỗi cú pháp"}
           </button>}
           {repair && <section className="syntax-repair" aria-label="Bản sửa cú pháp">
@@ -684,7 +643,7 @@ function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; o
           </section>}
           {aiAvailable && <div className="model-block">
             <label htmlFor="tutor-question">Bạn muốn hỏi gì?</label>
-            <div className="ai-quick-actions" aria-label="Gợi ý hỏi MewCode AI">
+            <div className="ai-quick-actions" aria-label="Gợi ý hỏi Trợ giảng CodeMầm">
               {["Gợi ý cho mình", "Giải thích lỗi", "Kiểm tra logic", "Giải thích từng bước"].map((prompt) =>
                 <button type="button" key={prompt} disabled={Boolean(status)} onClick={() => setQuestion(prompt + ": ")}>
                   <Sparkles size={14} />{prompt}
@@ -692,14 +651,14 @@ function Coach({ seed, openAIEnabled, localAIEnabled, onBack }: { seed?: Seed; o
             </div>
             <textarea id="tutor-question" className="tutor-question" value={question} maxLength={1000} disabled={Boolean(status)} onChange={event => setQuestion(event.target.value)} placeholder="Ví dụ: Vì sao vòng lặp này bỏ sót phần tử cuối?" />
             <button type="button" className="button outline" disabled={!code.trim() || Boolean(status)} onClick={askAI}>
-              <Sparkles size={16} /> {status === "ai" ? "MewCode AI đang suy nghĩ…" : "Hỏi MewCode AI"}
+              <Sparkles size={16} /> {status === "ai" ? "Trợ giảng CodeMầm đang suy nghĩ…" : "Hỏi Trợ giảng CodeMầm"}
             </button>
-            <p className="subtle">{ollamaAI ? "MewCode AI trên máy sẽ phân tích code và trả lời bằng tiếng Việt." : openAIEnabled ? "MewCode AI phân tích đoạn code bằng mô hình trên máy chủ." : "MewCode AI của trình duyệt có thể cần tải thêm dữ liệu."}</p>
+            <p className="subtle">Trợ giảng theo quy tắc, không gọi API AI. Chạy code và nộp bài vẫn có thể cần mạng.</p>
             {answer && <p className="model-answer">{answer}</p>}
 
           </div>}
           {error && <p role="alert" className="save-notice failed">{error}</p>}
-          {!aiAvailable && <p className="model-unavailable">MewCode AI chưa khả dụng trong phiên này. Phân tích bằng trình chạy và gợi ý theo bộ test vẫn hoạt động.</p>}
+          {!aiAvailable && <p className="model-unavailable">Trợ giảng CodeMầm chưa khả dụng trong phiên này. Phân tích bằng trình chạy và gợi ý theo bộ test vẫn hoạt động.</p>}
         </div>
       </section>
     </div>

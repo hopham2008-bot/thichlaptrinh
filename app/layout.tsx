@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./arcade.css";
+import "./codemam.css";
 
 export const metadata: Metadata = {
-  title: "MewCode | Phòng thực hành lập trình",
+  title: "CodeMầm | Học lập trình từ con số 0",
   description: "Học Python, JavaScript và thuật toán bằng cách viết và chạy code ngay trong bài.",
   icons: {
-    icon: [
-      { url: "/favicon-32x32.png?v=3", type: "image/png", sizes: "32x32" },
-      { url: "/favicon-48x48.png?v=3", type: "image/png", sizes: "48x48" },
-    ],
+    icon: { url: "/codemam.svg", type: "image/svg+xml" },
     apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
   },
 };
