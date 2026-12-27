@@ -27,7 +27,6 @@ export async function POST(request: Request) {
   const lesson = findTrustedLesson(payload.exerciseId);
   if (!lesson) return error("Không tìm thấy bài tập.", 404);
   if (payload.language && payload.language !== lesson.language) return error("Ngôn ngữ không khớp bài tập.", 400);
-  if (lesson.kind === "program" && lesson.language === "sql") return error("SQL chạy trong môi trường SQLite của trình duyệt.", 501);
 
   try {
     const result = await executeAssessment(lesson, payload.sourceCode, "submit");
@@ -45,6 +44,7 @@ export async function POST(request: Request) {
       score: result.score,
       passed: result.passed,
       total: result.total,
+      sourceCode: payload.sourceCode,
     }).catch(() => { persistenceError = "Chưa lưu được đầy đủ kết quả. Hãy thử nộp lại."; });
     return Response.json({ ...result, completed, persistenceError }, { headers });
   } catch (issue) {

@@ -679,3 +679,15 @@ body {
   .welcome img {max-width:310px;margin:auto;}
   .welcome button {font-size:13px;padding:10px 8px;gap:4px;margin-right:5px;}
 }
+
+.draft-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.draft-toolbar p { margin: 0; font-size: 13px; flex: 1 1 260px; }
+.draft-toolbar .button { white-space: normal; text-align: left; max-width: 100%; }
+
+.history-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 18px 0; }
+.history-filter select { max-width: 100%; padding: 8px; color: inherit; background: var(--background); border: 1px solid currentColor; border-radius: 8px; }
+.history-entry { padding: 18px 0; border-bottom: 1px solid #8885; }
+.history-entry h2 { font-size: 18px; }
+.history-entry p { font-size: 14px; }
+.history-entry summary { cursor: pointer; }
+.history-code { overflow: auto; max-height: 360px; padding: 16px; background: #8881; border: 1px solid #8885; border-radius: 8px; white-space: pre; }

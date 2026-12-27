@@ -20,10 +20,11 @@ function runSql(code: string, tests: ProgramCase[]): Promise<ProgramRun> {
 
 export async function runProgram(lesson: ProgramLesson, code: string, mode: "sample" | "submit"): Promise<ProgramRun> {
   if (!code.trim() || code.length > 10000) return { rows: [], output: "", error: "Nhập từ 1 đến 10.000 ký tự code." };
-  if (lesson.language === "sql") return runSql(code, mode === "sample" ? lesson.tests.slice(0, 1) : lesson.tests);
+  if (lesson.language === "sql" && mode === "sample") return runSql(code, lesson.tests.slice(0, 1));
   try {
     const response = await fetch(mode === "submit" ? "/api/code/submit" : "/api/code/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(50000),
       body: JSON.stringify({ exerciseId: lesson.id, lessonId: lesson.id, language: lesson.language, sourceCode: code, code, mode }),
     });
     const result = await response.json() as ProgramRun;

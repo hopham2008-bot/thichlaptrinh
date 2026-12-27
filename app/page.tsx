@@ -16,7 +16,7 @@ export default async function Home() {
   } catch {
     progressError = true;
   }
-  return <Workspace name={user.fullName ?? user.displayName.split("@")[0]}
+  return <Workspace key={user.userId} userId={user.userId} name={user.fullName ?? user.displayName.split("@")[0]}
     signOut={chatGPTSignOutPath("/")} openAIEnabled={Boolean(env.GEMINI_API_KEY)} localAIEnabled={process.env.NODE_ENV === "development"}
     initialCompleted={completed} progressError={progressError} />;
 }

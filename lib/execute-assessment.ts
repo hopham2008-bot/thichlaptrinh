@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { sqlSubmission } from "./sql-assessment";
 import { lessons, type Lesson, type PracticeLesson, type ProgramLesson } from "./curriculum";
 import {
   buildHarness,
@@ -48,7 +49,12 @@ export async function executeAssessment(
 
   const program = lesson as ProgramLesson;
   if (program.language === "sql") {
-    throw new Error("SQL hiện chạy trong môi trường SQLite của trình duyệt.");
+    const cases = getOfficialCases(program, mode) as ProgramLesson["tests"];
+    const results = await submitToJudge0(
+      env.JUDGE0_URL || "https://ce.judge0.com", env.JUDGE0_API_KEY, env.JUDGE0_API_HOST,
+      cases.map(test => sqlSubmission(sourceCode, test.input)),
+    );
+    return gradeJudgeResults(program, cases, results);
   }
   const languageId = judgeLanguageIds[program.language];
   if (!languageId) throw new Error("Ngôn ngữ bài tập chưa được hỗ trợ.");

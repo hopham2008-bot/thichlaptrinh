@@ -12,15 +12,18 @@ import {
 } from "../lib/curriculum";
 import { runCode, type RunResult } from "../lib/runner";
 import { runProgram } from "../lib/program-runner";
+import { lastLessonKey, readDrafts, saveDraft } from "../lib/drafts";
 import { knownSyntaxRepair, parseRepair, type SyntaxRepair } from "../lib/syntax-repair";
 import { CodingArcade, type ArcadeEditorProps } from "../components/coding-arcade";
+import { SubmissionHistory } from "../components/submission-history";
+import { needsDraftConfirmation } from "../lib/submission-history";
 import { askLocalModel, localModelAvailable, reviewCode, sampleCode, type Feedback } from "../lib/review";
 
-type Page = "home" | "languages" | "algorithms" | "coach" | "progress" | "arcade";
+type Page = "home" | "languages" | "algorithms" | "coach" | "progress" | "arcade" | "history";
 type Done = Record<string, string>;
 type Seed = { lesson: Lesson; code: string };
 type ThemeMode = "light" | "dark";
-type Props = { name: string; signOut: string; openAIEnabled: boolean; localAIEnabled: boolean; initialCompleted: Done; progressError: boolean };
+type Props = { userId: string; name: string; signOut: string; openAIEnabled: boolean; localAIEnabled: boolean; initialCompleted: Done; progressError: boolean };
 const navigation = [
   { id: "home", label: "Trang chủ", Icon: GraduationCap },
   { id: "languages", label: "Ngôn ngữ lập trình", Icon: BookOpen },
@@ -28,14 +31,19 @@ const navigation = [
   { id: "coach", label: "MewCode AI", Icon: Sparkles },
   { id: "arcade", label: "Coding Arcade", Icon: Gamepad2 },
   { id: "progress", label: "Tiến độ của tôi", Icon: ChartNoAxesColumn },
+  { id: "history", label: "Lịch sử nộp bài", Icon: FileCode2 },
 ] as const;
 
-export function Workspace({ name, signOut, openAIEnabled, localAIEnabled, initialCompleted, progressError }: Props) {
+export function Workspace({ userId, name, signOut, openAIEnabled, localAIEnabled, initialCompleted, progressError }: Props) {
   const [page, setPage] = useState<Page>("home");
   const [lesson, setLesson] = useState(lessons[0]);
   const [done, setDone] = useState(initialCompleted);
   const [storageProblem, setStorageProblem] = useState(progressError);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [draftsReady, setDraftsReady] = useState(false);
+  const [draftError, setDraftError] = useState(false);
+  const [resumeId, setResumeId] = useState<string>();
+  const [savedDraftId, setSavedDraftId] = useState<string>();
   const [seed, setSeed] = useState<Seed>();
   const [arcadeLevel, setArcadeLevel] = useState<number>();
   const [mobileNav, setMobileNav] = useState(false);
@@ -49,7 +57,8 @@ export function Workspace({ name, signOut, openAIEnabled, localAIEnabled, initia
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const savedMode = window.localStorage.getItem("codebuoc-theme");
+      let savedMode: string | null = null;
+      try { savedMode = window.localStorage.getItem("codebuoc-theme"); } catch { /* Theme remains usable without storage. */ }
       const nextMode: ThemeMode = savedMode === "dark" ? "dark" : "light";
       setThemeMode(nextMode);
       document.documentElement.dataset.theme = nextMode;
@@ -57,13 +66,41 @@ export function Workspace({ name, signOut, openAIEnabled, localAIEnabled, initia
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const restored = readDrafts(window.localStorage, userId, lessons.map(item => item.id));
+        setDrafts(restored.drafts);
+        setResumeId(restored.lastLessonId);
+      } catch { setDraftError(true); }
+      setDraftsReady(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [userId]);
+
+  function updateDraft(id: string, code: string) {
+    setDrafts(current => ({ ...current, [id]: code }));
+    setResumeId(id);
+    try {
+      // Save during the edit event so reload/navigation cannot outrun a debounce.
+      saveDraft(window.localStorage, userId, id, code);
+      setSavedDraftId(id);
+      setDraftError(false);
+    } catch { setDraftError(true); }
+  }
+
   function setAppearanceMode(mode: ThemeMode) {
     setThemeMode(mode);
     document.documentElement.dataset.theme = mode;
-    window.localStorage.setItem("codebuoc-theme", mode);
+    try { window.localStorage.setItem("codebuoc-theme", mode); } catch { /* In-memory theme still works. */ }
   }
 
   function openLesson(next: Lesson) {
+    if (draftsReady) {
+      setResumeId(next.id);
+      try { window.localStorage.setItem(lastLessonKey(userId), next.id); }
+      catch { setDraftError(true); }
+    }
     setLesson(next);
     setExpanded(next.track);
     setPage(next.track === "algorithms" ? "algorithms" : "languages");
@@ -201,18 +238,37 @@ export function Workspace({ name, signOut, openAIEnabled, localAIEnabled, initia
         {page !== "home" && <div className="breadcrumbs"><span>Phòng thực hành</span><ChevronRight size={14} /><strong>{pageLabel}</strong>
           {lessonPage && <><ChevronRight size={14} /><span>{tracks[lesson.track].name}</span></>}
         </div>}
-        {lessonPage && <LessonLab key={lesson.id} lesson={lesson}
+        {draftsReady && <div className="draft-toolbar">
+          <p role="status" aria-live="polite">{draftError
+            ? "Không lưu được trên trình duyệt. Hãy sao chép code trước khi rời trang."
+            : savedDraftId === lesson.id && lessonPage ? "Đã lưu bản nháp trên trình duyệt này."
+            : "Bản nháp tự lưu trên trình duyệt này, không đồng bộ sang thiết bị khác."}</p>
+          {resumeId && <button type="button" className="button outline" onClick={() => {
+            const target = lessons.find(item => item.id === resumeId);
+            if (target) openLesson(target);
+          }}>Tiếp tục học: {lessons.find(item => item.id === resumeId)?.title}</button>}
+        </div>}
+        {lessonPage && !draftsReady && <p role="status">Đang khôi phục bản nháp…</p>}
+        {lessonPage && draftsReady && <LessonLab key={lesson.id} lesson={lesson}
           code={drafts[lesson.id] ?? lesson.starter}
-          setCode={(code) => setDrafts((current) => ({ ...current, [lesson.id]: code }))}
+          setCode={(code) => updateDraft(lesson.id, code)}
           completed={Boolean(done[lesson.id])}
           onOpen={openLesson}
           onSaved={(newDone) => { setDone((current) => ({ ...current, ...newDone })); setStorageProblem(false); }}
           onReview={(practiceLesson, code) => { setSeed({ lesson: practiceLesson, code }); setPage("coach"); window.scrollTo(0, 0); }} />}
         {page === "coach" && <Coach seed={seed} openAIEnabled={openAIEnabled} localAIEnabled={localAIEnabled} onBack={(updatedCode) => {
-          if (seed && updatedCode !== undefined) setDrafts((current) => ({ ...current, [seed.lesson.id]: updatedCode }));
+          if (seed && updatedCode !== undefined) updateDraft(seed.lesson.id, updatedCode);
           openLesson(seed?.lesson ?? lesson);
         }} />}
         {page === "progress" && <ProgressPage done={done} storageProblem={storageProblem} onOpen={openLesson} />}
+        {page === "history" && draftsReady && <SubmissionHistory onRestore={item => {
+          const target = lessons.find(candidate => candidate.id === item.exerciseId);
+          if (!target || item.sourceCode === null) return;
+          if (needsDraftConfirmation(drafts[target.id], item.sourceCode)
+            && !window.confirm("Bài này đang có bản nháp khác. Thay bản nháp bằng code đã nộp?")) return;
+          updateDraft(target.id, item.sourceCode);
+          openLesson(target);
+        }} />}
         {page === "arcade" && <CodingArcade openAIEnabled={openAIEnabled} localAIEnabled={localAIEnabled} requestedLevel={arcadeLevel}
           onLesson={id => { const target = lessons.find(item => item.id === id); if (target) openLesson(target); }}
           EditorComponent={ArcadeEditor} />}
@@ -229,7 +285,7 @@ export function Workspace({ name, signOut, openAIEnabled, localAIEnabled, initia
           <li>Tiến độ riêng theo lộ trình đủ hữu ích để người học quay lại. Đo tỷ lệ hoàn thành bài thứ hai trong vòng một tuần.</li>
         </ul>
         <h3>Phạm vi kỹ thuật</h3>
-        <p>Python, JavaScript và SQL chạy trong trình duyệt. Code C, C++, C#, Objective-C và Pascal được gửi tới Judge0 để biên dịch và chấm bài. Máy chủ có thể dùng khóa OneCompiler riêng nếu được cấu hình.</p>
+        <p>Chạy thử SQL và code Python/JavaScript tự do dùng môi trường trình duyệt. Khi nộp bài, máy chủ dùng Judge0 để chấm lại và xác nhận tiến độ. SQL được chạy trên database SQLite tạm riêng, chỉ cho phép một truy vấn đọc và tối đa 1000 hàng kết quả.</p>
         <button type="button" className="button primary" onClick={() => info.current?.close()}>Đóng</button>
       </dialog>
     </div>
@@ -311,17 +367,8 @@ function PracticeLessonLab({ lesson, code, setCode, completed, onOpen, onSaved, 
     if (mode === "submit" && !next.error && next.rows.length === lesson.tests.length && next.rows.every(({ pass }) => pass)) {
       try {
         if (next.persistenceError) throw new Error(next.persistenceError);
-        let completed = "completed" in next ? next.completed as Done | undefined : undefined;
-        if (!completed) {
-          if (!(lesson.kind === "program" && lesson.language === "sql")) throw new Error("Máy chủ chưa ghi nhận kết quả.");
-          const response = await fetch("/api/progress", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ lessonId: lesson.id, passed: next.rows.length }),
-          });
-          const data = await response.json() as { completed?: Done; error?: string };
-          if (!response.ok || !data.completed) throw new Error(data.error);
-          completed = data.completed;
-        }
+        const completed = next.completed;
+        if (!completed) throw new Error("Máy chủ chưa ghi nhận kết quả.");
         onSaved(completed);
         setSaveMessage({ text: "Bài học đã được ghi nhận hoàn thành." });
       } catch {
@@ -362,6 +409,7 @@ function PracticeLessonLab({ lesson, code, setCode, completed, onOpen, onSaved, 
       </article>
       <section className="editor-column" aria-label="Môi trường thực hành">
         <Editor filename={lesson.filename} language={lesson.language} code={code} setCode={setCode} readOnly={Boolean(busy)}
+          environmentLabel={lesson.language === "sql" ? "Chạy thử local · Nộp bài qua máy chủ" : "Chấm bài qua máy chủ"}
           onRun={() => execute("sample")} action={<button className="editor-icon" type="button" aria-label="Khôi phục code ban đầu" title="Khôi phục code ban đầu" disabled={Boolean(busy)} onClick={() => {
             setCode(lesson.starter); setResult(undefined); setRunType(undefined); setSaveMessage(undefined);
           }}><RotateCcw size={17} /></button>} />

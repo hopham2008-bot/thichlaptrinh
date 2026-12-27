@@ -73,7 +73,7 @@ export function validateSubmissionPayload(payload: unknown) {
   if (!payload || typeof payload !== "object") return null;
   const value = payload as Record<string, unknown>;
   if ("tests" in value || "expected" in value || "officialTests" in value ||
-      "judgeConfig" in value || "score" in value) return null;
+      "judgeConfig" in value || "score" in value || "passed" in value || "completed" in value) return null;
   const exerciseId = value.exerciseId ?? value.lessonId;
   if (typeof exerciseId !== "string" || typeof value.sourceCode !== "string") return null;
   if (!value.sourceCode.trim() || value.sourceCode.length > 10000) return null;
@@ -150,6 +150,10 @@ export function gradeJudgeResults(
   cases: Array<Case | ProgramCase>,
   results: JudgeApiResult[],
 ): JudgeSubmission {
+  if (cases.length === 0 || results.length !== cases.length) {
+    return { status: "Internal Judge Error", score: 0, passed: 0, total: cases.length,
+      rows: [], output: "", error: "Máy chủ chấm bài trả về thiếu kết quả. Hãy thử lại." };
+  }
   let passed = 0;
   const rows: JudgeTestResult[] = results.map((result, index) => {
     const statusId = result.status?.id ?? 0;

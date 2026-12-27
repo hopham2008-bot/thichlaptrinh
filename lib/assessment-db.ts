@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getDb } from "../db";
-import { submissionHistory } from "../db/schema";
+import { submissionHistory, submissionSources } from "../db/schema";
 import { desc, eq } from "drizzle-orm";
 
 let schemaReady: Promise<unknown> | undefined;
@@ -42,11 +42,14 @@ export async function saveSubmission(input: {
   score: number;
   passed: number;
   total: number;
+  sourceCode: string;
 }) {
   if (!env.DB) throw new Error("Chưa cấu hình cơ sở dữ liệu.");
   await ensureAssessmentSchema();
-  await getDb().insert(submissionHistory).values({
-    id: crypto.randomUUID(),
+  const db = getDb();
+  const id = crypto.randomUUID();
+  await db.batch([db.insert(submissionHistory).values({
+    id,
     userId: input.userId,
     exerciseId: input.exerciseId,
     language: input.language,
@@ -55,11 +58,11 @@ export async function saveSubmission(input: {
     passed: input.passed,
     total: input.total,
     submittedAt: new Date().toISOString(),
-  });
+  }), db.insert(submissionSources).values({ submissionId: id, sourceCode: input.sourceCode })]);
 }
 
 export async function getSubmissionHistory(userId: string) {
-  if (!env.DB) return [];
+  if (!env.DB) throw new Error("Chưa cấu hình cơ sở dữ liệu.");
   await ensureAssessmentSchema();
   return getDb().select({
     id: submissionHistory.id,
@@ -70,7 +73,9 @@ export async function getSubmissionHistory(userId: string) {
     passed: submissionHistory.passed,
     total: submissionHistory.total,
     submittedAt: submissionHistory.submittedAt,
+    sourceCode: submissionSources.sourceCode,
   }).from(submissionHistory)
+    .leftJoin(submissionSources, eq(submissionHistory.id, submissionSources.submissionId))
     .where(eq(submissionHistory.userId, userId))
     .orderBy(desc(submissionHistory.submittedAt))
     .limit(50);

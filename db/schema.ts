@@ -25,3 +25,8 @@ export const aiUsage = sqliteTable("ai_usage", {
   usageDate: text("usage_date").notNull(),
   used: integer("used").notNull(),
 });
+
+export const submissionSources = sqliteTable("submission_sources", {
+  submissionId: text("submission_id").primaryKey(),
+  sourceCode: text("source_code").notNull(),
+});
