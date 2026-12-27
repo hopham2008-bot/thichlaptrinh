@@ -267,3 +267,51 @@ select { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* CodeMầm */
+:root {
+  --brand: #007957;
+  --brand-dark: #07503e;
+  --brand-soft: #def8ea;
+  --navy: #102e29;
+  --text: #173b32;
+  --border: #d4e6df;
+  --background: #f7fbf9;
+}
+.banner { background: linear-gradient(110deg,#0b473b,#008460); }
+.banner-description,.banner-kicker { color:#e3fbef; }
+.garden { container-type:inline-size; }
+.welcome {
+  display:grid;
+  grid-template-columns: 55% 45%;
+  align-items:center;
+  background:#e3fbef;
+  border:1px solid #bfe6d4;
+  border-radius:24px;
+  padding:4%;
+}
+.welcome img {width:100%;}
+.welcome strong {color:#086748;font-size:13px;}
+.welcome h1 {font-size:clamp(36px,5.8cqw,72px);line-height:1.16;letter-spacing:-.05em;margin:16px 0;}
+.welcome h1 span {color:#00875d;text-decoration:underline #42e49e 4px;text-underline-offset:6px;}
+.welcome p {max-width:44ch;line-height:1.7;color:#42645a;margin:20px 0;}
+.welcome button,.paths button {background:white;border:2px solid var(--navy);border-radius:13px;color:var(--navy);transition:transform .18s;}
+.welcome button {display:inline-flex;align-items:center;gap:8px;padding:12px 15px;margin:0 9px 9px 0;font-weight:700;font-size:14px;}
+.welcome button:first-of-type {background:#42e49e;box-shadow:0 3px var(--navy);}
+.garden button:hover {transform:translateY(-3px);}
+.garden h2 {margin:30px 0 16px;font-size:26px;}
+.paths {display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+.paths button {overflow:hidden;text-align:left;padding:0 0 16px;}
+.paths button>span {display:grid;place-items:center;background:radial-gradient(#102e2926 1px,transparent 1px) 0 0/16px 16px,var(--cover);height:138px;}
+.paths .python {--cover:#d9ceff;--tile:#ae91ff;}
+.paths .javascript {--cover:#fff0ac;--tile:#ffda37;}
+.paths .algorithms {--cover:#c2f5df;--tile:#53e4a4;}
+.paths b {display:grid;place-items:center;background:var(--tile);border:3px solid;border-radius:16px;box-shadow:4px 5px var(--navy);transform:rotate(-9deg);width:86px;height:86px;font:800 30px var(--mono);}
+.paths strong {display:flex;justify-content:space-between;font-size:18px;margin:16px 14px 6px;}
+.paths small {margin-left:14px;color:#45615a;}
+@container (max-width:680px) {
+  .welcome,.paths {grid-template-columns:1fr;}
+  .welcome {padding:6%;}
+  .welcome img {max-width:310px;margin:auto;}
+  .welcome button {font-size:13px;padding:10px 8px;gap:4px;margin-right:5px;}
+}
